@@ -25,7 +25,7 @@
 </head>
 <body>
   <div class="box">
-    <h2 style="margin-top:0;">회원가입</h2>
+    <h2 style="margin-top:0;">회원가입g</h2>
 
     <form:form method="post" modelAttribute="form" action="${pageContext.request.contextPath}/auth/signup">
 
