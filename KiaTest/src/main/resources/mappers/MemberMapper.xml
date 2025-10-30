@@ -1,0 +1,154 @@
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.kia.mapper.MemberMapper">
+
+  <!-- =======================
+       ResultMap
+       ======================= -->
+  <resultMap id="MemberMap" type="com.kia.domain.Member">
+    <id     property="id"            column="ID"/>
+    <result property="loginId"       column="LOGIN_ID"/>
+    <result property="password"      column="PASSWORD"/>
+    <result property="name"          column="NAME"/>
+    <result property="nickname"      column="NICKNAME"/>
+    <result property="email"         column="EMAIL"/>
+    <result property="phone"         column="PHONE"/>
+    <result property="zipcode"       column="ZIPCODE"/>
+    <result property="address"       column="ADDRESS"/>
+    <result property="addressDetail" column="ADDRESS_DETAIL"/>
+    <result property="birthDate"     column="BIRTH_DATE" jdbcType="DATE" javaType="java.time.LocalDate"/>
+    <result property="role"          column="ROLE"/>
+    <result property="enabled"       column="ENABLED"/>
+    <result property="createdAt"     column="CREATED_AT"/>
+    <result property="updatedAt"     column="UPDATED_AT"/>
+  </resultMap>
+
+  <!-- =======================
+       PK 생성 (Oracle 시퀀스)
+       ======================= -->
+  <select id="nextId" resultType="long">
+    SELECT SEQ_MEMBER.NEXTVAL FROM DUAL
+  </select>
+
+  <!-- =======================
+       중복체크 (COUNT)
+       ======================= -->
+  <select id="countByLoginId" parameterType="string" resultType="int">
+    SELECT COUNT(1)
+      FROM TB_MEMBER
+     WHERE LOGIN_ID = #{loginId}
+  </select>
+
+  <select id="countByNickname" parameterType="string" resultType="int">
+    SELECT COUNT(1)
+      FROM TB_MEMBER
+     WHERE NICKNAME = #{nickname}
+  </select>
+
+  <select id="countByEmail" parameterType="string" resultType="int">
+    SELECT COUNT(1)
+      FROM TB_MEMBER
+     WHERE EMAIL = #{email}
+  </select>
+
+  <!-- (프로필 수정용) 자기 자신 제외 중복체크 -->
+  <select id="countByNicknameExceptId" parameterType="map" resultType="int">
+    SELECT COUNT(1)
+      FROM TB_MEMBER
+     WHERE NICKNAME = #{nickname}
+       AND ID != #{id}
+  </select>
+
+  <select id="countByEmailExceptId" parameterType="map" resultType="int">
+    SELECT COUNT(1)
+      FROM TB_MEMBER
+     WHERE EMAIL = #{email}
+       AND ID != #{id}
+  </select>
+
+  <!-- 로그인ID 기준 자기자신 제외 이메일 중복체크 (신규) -->
+  <select id="countByEmailExceptLoginId" parameterType="map" resultType="int">
+    SELECT COUNT(1)
+      FROM TB_MEMBER
+     WHERE LOWER(EMAIL) = LOWER(#{email})
+       AND LOGIN_ID != #{loginId}
+  </select>
+
+  <!-- =======================
+       단건 조회 (풀 컬럼)
+       ======================= -->
+  <select id="findByLoginId" parameterType="string" resultMap="MemberMap">
+    SELECT ID, LOGIN_ID, PASSWORD, NAME, NICKNAME, EMAIL,
+           PHONE, ZIPCODE, ADDRESS, ADDRESS_DETAIL, BIRTH_DATE,
+           ROLE, ENABLED, CREATED_AT, UPDATED_AT
+      FROM TB_MEMBER
+     WHERE LOGIN_ID = #{loginId}
+  </select>
+
+  <select id="findByNickname" parameterType="string" resultMap="MemberMap">
+    SELECT ID, LOGIN_ID, PASSWORD, NAME, NICKNAME, EMAIL,
+           PHONE, ZIPCODE, ADDRESS, ADDRESS_DETAIL, BIRTH_DATE,
+           ROLE, ENABLED, CREATED_AT, UPDATED_AT
+      FROM TB_MEMBER
+     WHERE NICKNAME = #{nickname}
+  </select>
+
+  <select id="findByEmail" parameterType="string" resultMap="MemberMap">
+    SELECT ID, LOGIN_ID, PASSWORD, NAME, NICKNAME, EMAIL,
+           PHONE, ZIPCODE, ADDRESS, ADDRESS_DETAIL, BIRTH_DATE,
+           ROLE, ENABLED, CREATED_AT, UPDATED_AT
+      FROM TB_MEMBER
+     WHERE EMAIL = #{email}
+  </select>
+
+  <select id="selectByLoginId" parameterType="string" resultType="com.kia.domain.Member">
+    SELECT ID, LOGIN_ID, PASSWORD, NAME, NICKNAME, EMAIL,
+           PHONE, ZIPCODE, ADDRESS, ADDRESS_DETAIL, BIRTH_DATE,
+           ROLE, ENABLED, CREATED_AT, UPDATED_AT
+      FROM TB_MEMBER
+     WHERE LOGIN_ID = #{loginId}
+  </select>
+
+  <!-- =======================
+       Insert
+       ======================= -->
+  <insert id="insert" parameterType="com.kia.domain.Member">
+    INSERT INTO TB_MEMBER
+      ( ID, LOGIN_ID, PASSWORD, NAME, NICKNAME, EMAIL, PHONE,
+        ZIPCODE, ADDRESS, ADDRESS_DETAIL, BIRTH_DATE,
+        ROLE, ENABLED, CREATED_AT, UPDATED_AT )
+    VALUES
+      ( #{id}, #{loginId}, #{password}, #{name}, #{nickname}, #{email}, #{phone},
+        #{zipcode}, #{address}, #{addressDetail}, #{birthDate, jdbcType=DATE},
+        #{role}, #{enabled}, SYSTIMESTAMP, SYSTIMESTAMP )
+  </insert>
+
+  <!-- 로그인 ID로 비밀번호 해시 조회 -->
+  <select id="findPwd" parameterType="string" resultType="string">
+    SELECT password
+      FROM TB_MEMBER
+     WHERE login_id = #{loginId}
+  </select>
+
+  <!-- 비밀번호 변경 -->
+  <update id="updatePwd" parameterType="map">
+    UPDATE TB_MEMBER
+       SET password = #{encodedPassword}
+     WHERE login_id = #{loginId}
+  </update>
+
+  <!-- 이름/연락처/주소 수정 -->
+  <update id="updateInfo" parameterType="map">
+    UPDATE TB_MEMBER
+       SET name           = #{name},
+           phone          = #{phone},
+           zipcode        = #{zipcode},
+           address        = #{address},
+           address_detail = #{addressDetail},
+           email          = #{email},
+           UPDATED_AT     = SYSTIMESTAMP
+     WHERE login_id       = #{loginId}
+  </update>
+
+</mapper>

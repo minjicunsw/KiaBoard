@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.kia.mapper.ReplyMapper">
+
+  <!-- Reply 도메인 매핑 -->
+  <resultMap id="ReplyMap" type="com.kia.domain.Reply">
+    <id     property="id"            column="ID"/>
+    <result property="postId"        column="POST_ID"/>
+    <result property="parentId"      column="PARENT_ID"/>
+    <result property="authorId"      column="AUTHOR_ID"/>
+
+    <!-- 작성자 로그인아이디/닉네임 -->
+    <result property="authorLoginId" column="LOGIN_ID"/>
+    <result property="authorNickname" column="NICKNAME"/>
+
+    <result property="content"       column="CONTENT"/>
+    <result property="depth"         column="DEPTH"/>
+    <result property="isDeleted"     column="IS_DELETED"/>
+    <result property="likeCount"     column="LIKE_COUNT"/>
+    <result property="dislikeCount"  column="DISLIKE_COUNT"/>
+    <result property="reportCount"   column="REPORT_COUNT"/>
+    <result property="createdAt"     column="CREATED_AT"/>
+    <result property="updatedAt"     column="UPDATED_AT"/>
+  </resultMap>
+
+  <!-- 게시글 댓글 목록: 회원 조인 포함 -->
+  <select id="selectByPostId" resultMap="ReplyMap">
+    SELECT
+      r.ID, r.POST_ID, r.PARENT_ID, r.AUTHOR_ID,
+      m.LOGIN_ID AS LOGIN_ID,
+      m.NICKNAME AS NICKNAME,
+      r.CONTENT, r.DEPTH, r.IS_DELETED,
+      r.LIKE_COUNT, r.DISLIKE_COUNT, r.REPORT_COUNT,
+      r.CREATED_AT, r.UPDATED_AT
+    FROM TB_REPLIES r
+    LEFT JOIN TB_MEMBER m ON m.ID = r.AUTHOR_ID
+    WHERE r.POST_ID = #{postId}
+    ORDER BY r.ID ASC
+  </select>
+
+  <!-- 댓글 단건 조회: 회원 조인 포함 -->
+  <select id="selectById" resultMap="ReplyMap">
+    SELECT
+      r.ID, r.POST_ID, r.PARENT_ID, r.AUTHOR_ID,
+      m.LOGIN_ID AS LOGIN_ID,
+      m.NICKNAME AS NICKNAME,
+      r.CONTENT, r.DEPTH, r.IS_DELETED,
+      r.LIKE_COUNT, r.DISLIKE_COUNT, r.REPORT_COUNT,
+      r.CREATED_AT, r.UPDATED_AT
+    FROM TB_REPLIES r
+    LEFT JOIN TB_MEMBER m ON m.ID = r.AUTHOR_ID
+    WHERE r.ID = #{id}
+  </select>
+
+  <!-- 댓글 등록 -->
+  <insert id="insert" parameterType="com.kia.domain.Reply">
+    <selectKey keyProperty="id" resultType="long" order="BEFORE">
+      SELECT SEQ_REPLY.NEXTVAL FROM DUAL
+    </selectKey>
+    INSERT INTO TB_REPLIES (
+      ID, POST_ID, PARENT_ID, AUTHOR_ID, CONTENT, DEPTH, IS_DELETED,
+      LIKE_COUNT, DISLIKE_COUNT, REPORT_COUNT, CREATED_AT, UPDATED_AT
+    ) VALUES (
+      #{id},
+      #{postId},
+      #{parentId, jdbcType=BIGINT},
+      #{authorId},
+      #{content},
+      NVL(#{depth, jdbcType=INTEGER}, 0),
+      NVL(#{isDeleted, jdbcType=CHAR}, 'N'),
+      NVL(#{likeCount, jdbcType=INTEGER}, 0),
+      NVL(#{dislikeCount, jdbcType=INTEGER}, 0),
+      NVL(#{reportCount, jdbcType=INTEGER}, 0),
+      SYSTIMESTAMP,
+      SYSTIMESTAMP
+    )
+  </insert>
+
+  <!-- 본인만 수정 -->
+  <update id="updateContent">
+    UPDATE TB_REPLIES
+       SET CONTENT    = #{content},
+           UPDATED_AT = SYSTIMESTAMP
+     WHERE ID         = #{replyId}
+       AND AUTHOR_ID  = #{authorId}
+       AND IS_DELETED = 'N'
+  </update>
+
+  <!-- 본인만 삭제 -->
+  <update id="softDelete">
+    UPDATE TB_REPLIES
+       SET IS_DELETED = 'Y',
+           UPDATED_AT = SYSTIMESTAMP
+     WHERE ID         = #{replyId}
+       AND AUTHOR_ID  = #{authorId}
+       AND IS_DELETED = 'N'
+  </update>
+
+  <!-- 추천 +1 -->
+  <update id="increaseLike">
+    UPDATE TB_REPLIES
+       SET LIKE_COUNT = NVL(LIKE_COUNT, 0) + 1,
+           UPDATED_AT = SYSTIMESTAMP
+     WHERE ID = #{replyId}
+  </update>
+
+  <!-- 반대 +1 -->
+  <update id="increaseDislike">
+    UPDATE TB_REPLIES
+       SET DISLIKE_COUNT = NVL(DISLIKE_COUNT, 0) + 1,
+           UPDATED_AT    = SYSTIMESTAMP
+     WHERE ID = #{replyId}
+  </update>
+
+  <!-- 신고 +1 -->
+  <update id="increaseReport">
+    UPDATE TB_REPLIES
+       SET REPORT_COUNT = NVL(REPORT_COUNT, 0) + 1,
+           UPDATED_AT   = SYSTIMESTAMP
+     WHERE ID = #{replyId}
+  </update>
+
+  <!-- 오늘 이미 투표했는지 체크 (회원 or 비회원) -->
+  <select id="countToday" resultType="int">
+    SELECT COUNT(1)
+      FROM TB_REPLY_VOTES
+     WHERE REPLY_ID = #{replyId}
+       AND VOTE_TYPE = #{voteType}  -- 'U' | 'D' | 'R'
+       AND VOTE_DAY = TRUNC(SYSDATE)
+    <if test="memberId != null">
+      AND MEMBER_ID = #{memberId}
+    </if>
+    <if test="memberId == null and deviceId != null">
+      AND DEVICE_ID = #{deviceId}
+    </if>
+  </select>
+
+  <!-- 투표 이력 기록 -->
+  <insert id="insertVote">
+    INSERT INTO TB_REPLY_VOTES
+      (REPLY_ID, MEMBER_ID, DEVICE_ID, VOTE_TYPE, VOTE_DAY, CREATED_AT)
+    VALUES
+      (#{replyId}, #{memberId,jdbcType=BIGINT}, #{deviceId,jdbcType=VARCHAR},
+       #{voteType}, TRUNC(SYSDATE), SYSTIMESTAMP)
+  </insert>
+
+</mapper>

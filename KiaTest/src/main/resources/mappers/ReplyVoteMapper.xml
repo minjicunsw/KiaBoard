@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+  PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.kia.mapper.ReplyVoteMapper">
+
+  <!-- 오늘(자정~자정) 동일 행위(추천/반대/신고) 여부 체크
+       - 추천/반대: 댓글 단위 1회
+       - 신고: 회원×일자 1회 (댓글 무관) -->
+  <select id="countToday" resultType="int">
+    <![CDATA[
+      SELECT COUNT(1)
+        FROM TB_REPLY_VOTES
+       WHERE VOTE_TYPE = #{voteType}
+         AND (
+               -- 회원 우선
+               (#{memberId} IS NOT NULL AND MEMBER_ID = #{memberId})
+               OR
+               -- 비회원(디바이스)
+               (#{memberId} IS NULL AND #{deviceId} IS NOT NULL AND DEVICE_ID = #{deviceId})
+             )
+         AND (
+               -- 추천/반대: 같은 댓글 기준
+               (#{voteType} IN ('U','D') AND REPLY_ID = #{replyId})
+               -- 신고: 댓글 무관
+               OR (#{voteType} = 'R')
+             )
+         AND VOTED_AT >= CAST(TRUNC(SYSDATE)     AS TIMESTAMP)
+         AND VOTED_AT <  CAST(TRUNC(SYSDATE) + 1 AS TIMESTAMP)
+    ]]>
+  </select>
+
+  <!-- 투표/신고 이력 기록 -->
+  <insert id="insertVote" parameterType="com.kia.domain.ReplyVote">
+    <![CDATA[
+      INSERT INTO TB_REPLY_VOTES
+        (ID, REPLY_ID, VOTE_TYPE, MEMBER_ID, DEVICE_ID, VOTE_DAY, VOTED_AT)
+      VALUES
+        (
+          SEQ_REPLY_VOTE.NEXTVAL,   -- 시퀀스명 맞게 수정
+          #{replyId},
+          #{voteType},
+          #{memberId, jdbcType=BIGINT},
+          #{deviceId, jdbcType=VARCHAR},
+          TRUNC(SYSDATE),
+          SYSTIMESTAMP
+        )
+    ]]>
+  </insert>
+
+</mapper>

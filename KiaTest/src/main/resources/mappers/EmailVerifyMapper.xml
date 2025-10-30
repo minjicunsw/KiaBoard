@@ -1,0 +1,75 @@
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kia.mapper.EmailVerifyMapper">
+
+  <!-- 테이블: TB_EMAIL_VERIFY
+       컬럼 : EMAIL(PK), CODE, EXPIRES_AT, VERIFIED('Y'/'N'), ATTEMPTS, CREATED_AT, UPDATED_AT -->
+
+  <resultMap id="EmailVerifyMap" type="com.kia.domain.EmailVerify">
+    <id     property="email"      column="EMAIL"/>
+    <result property="code"       column="CODE"/>
+    <result property="expiresAt"  column="EXPIRES_AT"    jdbcType="TIMESTAMP"/>
+    <result property="verified"   column="VERIFIED"/>
+    <result property="attempts"   column="ATTEMPTS"/>
+    <result property="createdAt"  column="CREATED_AT"    jdbcType="TIMESTAMP"/>
+    <result property="updatedAt"  column="UPDATED_AT"    jdbcType="TIMESTAMP"/>
+  </resultMap>
+
+  <!-- upsertForSend: 3분 TTL로 코드 발송 시 INSERT or UPDATE -->
+  <insert id="upsertForSend" parameterType="com.kia.domain.EmailVerify">
+    MERGE INTO TB_EMAIL_VERIFY t
+    USING (SELECT
+             #{email}       AS EMAIL,
+             #{code}        AS CODE,
+             #{expiresAt,jdbcType=TIMESTAMP} AS EXPIRES_AT
+           FROM DUAL) s
+    ON (t.EMAIL = s.EMAIL)
+    WHEN MATCHED THEN UPDATE SET
+      t.CODE       = s.CODE,
+      t.EXPIRES_AT = s.EXPIRES_AT,
+      t.VERIFIED   = 'N',
+      t.ATTEMPTS   = 0,
+      t.UPDATED_AT = SYSTIMESTAMP
+    WHEN NOT MATCHED THEN INSERT
+      (EMAIL, CODE, EXPIRES_AT, VERIFIED, ATTEMPTS, CREATED_AT, UPDATED_AT)
+    VALUES
+      (s.EMAIL, s.CODE, s.EXPIRES_AT, 'N', 0, SYSTIMESTAMP, SYSTIMESTAMP)
+  </insert>
+
+  <!-- findByEmail -->
+  <select id="findByEmail" parameterType="string" resultMap="EmailVerifyMap">
+    SELECT EMAIL, CODE, EXPIRES_AT, VERIFIED, ATTEMPTS, CREATED_AT, UPDATED_AT
+    FROM TB_EMAIL_VERIFY
+    WHERE EMAIL = #{email}
+  </select>
+
+  <!-- increaseAttempts -->
+  <update id="increaseAttempts" parameterType="string">
+    UPDATE TB_EMAIL_VERIFY
+       SET ATTEMPTS   = NVL(ATTEMPTS,0) + 1,
+           UPDATED_AT = SYSTIMESTAMP
+     WHERE EMAIL = #{email}
+  </update>
+
+  <!-- markVerified -->
+  <update id="markVerified" parameterType="string">
+    UPDATE TB_EMAIL_VERIFY
+       SET VERIFIED   = 'Y',
+           UPDATED_AT = SYSTIMESTAMP
+     WHERE EMAIL = #{email}
+  </update>
+
+  <!-- deleteByEmail -->
+  <delete id="deleteByEmail" parameterType="string">
+    DELETE FROM TB_EMAIL_VERIFY WHERE EMAIL = #{email}
+  </delete>
+
+  <!-- deleteExpired : 만료된 레코드 정리 (EXPIRES_AT < SYSTIMESTAMP 주의) -->
+  <delete id="deleteExpired">
+    <![CDATA[
+    DELETE FROM TB_EMAIL_VERIFY
+      WHERE EXPIRES_AT < SYSTIMESTAMP
+    ]]>
+  </delete>
+
+</mapper>
